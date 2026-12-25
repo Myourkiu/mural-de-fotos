@@ -1,5 +1,7 @@
 /** O que muda de um ambiente para outro. Vem das variáveis de ambiente, lidas uma vez só, ao ligar. */
 export interface AppConfig {
+  /** De onde se alcança o app. O padrão é só este computador: o login de desenvolvimento não pede senha. */
+  host: string
   port: number
   /** Chave que assina os tokens de login. */
   jwtSecret: string
@@ -28,6 +30,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     throw new ConfigError('A variável PORT precisa ser um número de porta, de 0 a 65535.')
   }
   return {
+    host: env.HOST?.trim() || '127.0.0.1',
     port,
     jwtSecret,
     dataDir: env.DATA_DIR?.trim() || 'data',

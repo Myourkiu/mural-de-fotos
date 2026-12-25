@@ -5,11 +5,16 @@ const JWT_SECRET = 'segredo-de-teste-com-32-caracteres-ou-mais'
 describe('readConfig', () => {
   it('tem valores padrão para tudo, menos o segredo', () => {
     expect(readConfig({ JWT_SECRET })).toEqual({
+      host: '127.0.0.1',
       port: 18300,
       jwtSecret: JWT_SECRET,
       dataDir: 'data',
       devLoginEnabled: false,
     })
+  })
+
+  it('só abre para a rede quando HOST pede, como no container', () => {
+    expect(readConfig({ JWT_SECRET, HOST: '0.0.0.0' }).host).toBe('0.0.0.0')
   })
 
   it('aceita outra porta', () => {
