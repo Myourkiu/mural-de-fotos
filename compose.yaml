@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      # Só este computador alcança: o login de desenvolvimento não pede senha.
+      - '127.0.0.1:18300:18300'
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?preencha o JWT_SECRET no .env}
+      DEV_LOGIN_ENABLED: 'true'
+    volumes:
+      - data:/data
+
+volumes:
+  data:
