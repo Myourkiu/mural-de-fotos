@@ -3,10 +3,11 @@ export interface AppConfig {
   port: number
   /** Chave que assina os tokens de login. */
   jwtSecret: string
+  /** A pasta do banco e das fotos. */
+  dataDir: string
+  /** Liga o login só com e-mail, sem senha. Nunca num endereço público. */
+  devLoginEnabled: boolean
 }
-
-/** Injeta a configuração já lida: `@Inject(APP_CONFIG)`. */
-export const APP_CONFIG = Symbol('APP_CONFIG')
 
 export class ConfigError extends Error {}
 
@@ -26,5 +27,10 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new ConfigError('A variável PORT precisa ser um número de porta, de 0 a 65535.')
   }
-  return { port, jwtSecret }
+  return {
+    port,
+    jwtSecret,
+    dataDir: env.DATA_DIR?.trim() || 'data',
+    devLoginEnabled: env.DEV_LOGIN_ENABLED === 'true',
+  }
 }

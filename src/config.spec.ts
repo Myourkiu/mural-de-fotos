@@ -3,8 +3,13 @@ import { ConfigError, readConfig } from './config'
 const JWT_SECRET = 'segredo-de-teste-com-32-caracteres-ou-mais'
 
 describe('readConfig', () => {
-  it('usa a porta 18300 quando ninguém escolhe outra', () => {
-    expect(readConfig({ JWT_SECRET })).toEqual({ port: 18300, jwtSecret: JWT_SECRET })
+  it('tem valores padrão para tudo, menos o segredo', () => {
+    expect(readConfig({ JWT_SECRET })).toEqual({
+      port: 18300,
+      jwtSecret: JWT_SECRET,
+      dataDir: 'data',
+      devLoginEnabled: false,
+    })
   })
 
   it('aceita outra porta', () => {
