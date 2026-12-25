@@ -34,6 +34,7 @@
     <script type="module">
       const $ = (id) => document.getElementById(id)
       const PROCESSING_MS = 2000
+      const RETRY_MS = 10_000
       // As URLs das fotos valem 5 minutos: a lista se renova antes.
       const RENEW_MS = 4 * 60_000
 
@@ -123,9 +124,16 @@
         return item
       }
 
-      async function loadWall() {
+      /** Marca a próxima atualização. Vale também depois de uma falha, ou o mural pararia no tempo. */
+      function schedule(delay) {
         clearTimeout(timer)
+        timer = setTimeout(() => loadWall().catch((error) => showMessage(error.message)), delay)
+      }
+
+      async function loadWall() {
         const request = ++latest
+        // Se esta chamada falhar, já há outra marcada.
+        schedule(RETRY_MS)
         const items = []
         let cursor = null
         for (let page = 0; page < pages && (page === 0 || cursor); page++) {
@@ -139,10 +147,7 @@
         $('empty').hidden = items.length > 0
         $('more').hidden = !cursor
         const processing = items.some((photo) => photo.status === 'processing')
-        timer = setTimeout(
-          () => loadWall().catch((error) => showMessage(error.message)),
-          processing ? PROCESSING_MS : RENEW_MS,
-        )
+        schedule(processing ? PROCESSING_MS : RENEW_MS)
       }
 
       function showScreen() {
