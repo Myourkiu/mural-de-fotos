@@ -82,7 +82,7 @@ export class PhotosService {
     })
   }
 
-  /** O que a tela recebe. O dono não vai junto: basta saber se a foto é de quem pediu. */
+  /** O que a tela recebe. O e-mail do dono não vai junto: basta saber se a foto é de quem pediu. */
   private async toView(user: AuthUser, photo: Photo) {
     const { id, caption, status, createdAt, ownerId } = photo
     return {

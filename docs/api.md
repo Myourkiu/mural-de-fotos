@@ -32,7 +32,8 @@ serão completos. Quem usa só repassa a URL, sem montar nem ler.
 
 - `status`: `processing` (miniatura na fila), `ready` ou `failed` (3 tentativas sem sucesso).
 - `thumbnailUrl` é `null` enquanto não está `ready`.
-- `mine` diz se quem pediu é o dono. O dono em si não aparece.
+- `mine` diz se quem pediu é o dono. O e-mail do dono não aparece; o id dele, sem significado fora do app,
+  faz parte do caminho em `photoUrl`.
 
 ## Limites
 
