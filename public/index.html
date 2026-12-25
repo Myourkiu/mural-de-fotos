@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mural de Fotos</title>
+  </head>
+  <body>
+    <h1>Mural de Fotos</h1>
+    <p id="message" role="alert"></p>
+
+    <form id="login" hidden>
+      <label>E-mail <input name="email" type="email" autocomplete="email" required /></label>
+      <button>Entrar</button>
+    </form>
+
+    <main id="wall" hidden>
+      <p><span id="who"></span> <button id="logout" type="button">Sair</button></p>
+      <form id="upload">
+        <p>
+          <label>Foto <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+        </p>
+        <p>
+          <label>Legenda <input name="caption" maxlength="200" required /></label>
+        </p>
+        <button>Enviar</button>
+      </form>
+      <h2>Fotos</h2>
+      <p id="empty" hidden>Nenhuma foto ainda.</p>
+      <ul id="photos"></ul>
+      <button id="more" type="button" hidden>Ver mais</button>
+    </main>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id)
+      const PROCESSING_MS = 2000
+      // As URLs das fotos valem 5 minutos: a lista se renova antes.
+      const RENEW_MS = 4 * 60_000
+
+      let pages = 1
+      let timer
+      // Uma resposta que chega depois de sair, ou de um pedido mais novo, é ignorada.
+      let latest = 0
+
+      const session = {
+        get token() {
+          return sessionStorage.getItem('token')
+        },
+        open(token, email) {
+          sessionStorage.setItem('token', token)
+          sessionStorage.setItem('email', email)
+        },
+        close() {
+          sessionStorage.clear()
+        },
+      }
+
+      const showMessage = (text = '') => ($('message').textContent = text)
+
+      /** Chama a API. Se ela recusar, lança um erro com a mensagem que ela mandou. */
+      async function api(method, path, body) {
+        const response = await fetch(path, {
+          method,
+          headers: {
+            ...(session.token && { Authorization: `Bearer ${session.token}` }),
+            ...(body && { 'Content-Type': 'application/json' }),
+          },
+          body: body && JSON.stringify(body),
+        })
+        if (response.ok) return response.status === 204 ? null : response.json()
+
+        if (response.status === 401) {
+          session.close()
+          showScreen()
+        }
+        const { message } = await response.json().catch(() => ({}))
+        throw new Error([message ?? 'Algo deu errado. Tente de novo.'].flat().join(' '))
+      }
+
+      /** Roda uma ação da pessoa com o botão travado e mostra o erro, se houver. */
+      async function run(button, action) {
+        button.disabled = true
+        showMessage()
+        try {
+          await action()
+        } catch (error) {
+          showMessage(error.message)
+        } finally {
+          button.disabled = false
+        }
+      }
+
+      function photoItem(photo) {
+        const item = document.createElement('li')
+        const link = document.createElement('a')
+        link.href = photo.photoUrl
+        link.target = '_blank'
+        if (photo.thumbnailUrl) {
+          const image = document.createElement('img')
+          image.src = photo.thumbnailUrl
+          image.alt = photo.caption
+          link.append(image)
+        } else {
+          link.textContent =
+            photo.status === 'failed' ? 'Não deu para gerar a miniatura. Abrir a foto' : 'Gerando a miniatura…'
+        }
+        const caption = document.createElement('p')
+        caption.textContent = photo.caption
+        item.append(link, caption)
+
+        if (photo.mine) {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.textContent = 'Apagar'
+          button.onclick = () =>
+            confirm('Apagar esta foto de vez?') &&
+            run(button, async () => {
+              await api('DELETE', `/photos/${photo.id}`)
+              await loadWall()
+            })
+          item.append(button)
+        }
+        return item
+      }
+
+      async function loadWall() {
+        clearTimeout(timer)
+        const request = ++latest
+        const items = []
+        let cursor = null
+        for (let page = 0; page < pages && (page === 0 || cursor); page++) {
+          const result = await api('GET', `/photos${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
+          items.push(...result.items)
+          cursor = result.nextCursor
+        }
+        if (request !== latest) return
+
+        $('photos').replaceChildren(...items.map(photoItem))
+        $('empty').hidden = items.length > 0
+        $('more').hidden = !cursor
+        const processing = items.some((photo) => photo.status === 'processing')
+        timer = setTimeout(
+          () => loadWall().catch((error) => showMessage(error.message)),
+          processing ? PROCESSING_MS : RENEW_MS,
+        )
+      }
+
+      function showScreen() {
+        clearTimeout(timer)
+        latest++
+        const inside = Boolean(session.token)
+        $('login').hidden = inside
+        $('wall').hidden = !inside
+        $('who').textContent = sessionStorage.getItem('email') ?? ''
+        if (!inside) $('photos').replaceChildren()
+        return inside
+      }
+
+      $('login').onsubmit = (event) => {
+        event.preventDefault()
+        const form = event.target
+        run(event.submitter, async () => {
+          const email = form.elements.email.value
+          const { token } = await api('POST', '/dev/login', { email })
+          session.open(token, email)
+          pages = 1
+          showScreen()
+          await loadWall()
+        })
+      }
+
+      $('upload').onsubmit = (event) => {
+        event.preventDefault()
+        const form = event.target
+        run(event.submitter, async () => {
+          const file = form.elements.photo.files[0]
+          const { photoId, uploadUrl } = await api('POST', '/photos/upload-url', {
+            contentType: file.type,
+            size: file.size,
+          })
+          // Vai direto para o armazenamento, sem o token: a permissão está na URL.
+          const sent = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
+          if (!sent.ok) throw new Error('Não deu para enviar a foto. Tente de novo.')
+          await api('POST', '/photos', { photoId, caption: form.elements.caption.value })
+          form.reset()
+          await loadWall()
+        })
+      }
+
+      $('more').onclick = (event) =>
+        run(event.target, async () => {
+          pages++
+          await loadWall()
+        })
+
+      $('logout').onclick = () => {
+        session.close()
+        showMessage()
+        showScreen()
+      }
+
+      if (showScreen()) loadWall().catch((error) => showMessage(error.message))
+    </script>
+  </body>
+</html>
