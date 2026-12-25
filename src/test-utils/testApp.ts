@@ -6,6 +6,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
 import type { AppConfig } from '../config'
 import { createApp } from '../createApp'
+import type { MemoryQueue } from '../local/memory-queue'
+import { THUMBNAIL_QUEUE } from '../queue/thumbnail-queue'
 import { FILE_STORAGE, type FileStorage } from '../storage/file-storage'
 
 export const JWT_SECRET = 'segredo-de-teste-com-32-caracteres-ou-mais'
@@ -17,6 +19,8 @@ export interface TestApp {
   api: () => ReturnType<typeof request>
   /** Entra com o e-mail e devolve o cabeçalho pronto. */
   login: (email: string) => Promise<{ Authorization: string }>
+  /** Espera a fila terminar o que tem. */
+  idle: () => Promise<void>
   close: () => Promise<void>
 }
 
@@ -43,6 +47,7 @@ export async function startTestApp({ controllers, ...config }: Options = {}): Pr
       const response = await api().post('/dev/login').send({ email })
       return { Authorization: `Bearer ${response.body.token}` }
     },
+    idle: () => app.get<MemoryQueue>(THUMBNAIL_QUEUE).idle(),
     async close() {
       await app.close()
       rmSync(dataDir, { recursive: true, force: true })

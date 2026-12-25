@@ -15,11 +15,12 @@ export const requestUploadUrl = ({ api }: TestApp, auth: Auth, body: object = {}
     .set(auth)
     .send({ contentType: 'image/png', size: PNG.length, ...body })
 
-/** O caminho inteiro de uma foto: pede a URL, envia o arquivo e registra. Devolve o id. */
-export async function publishPhoto(test: TestApp, auth: Auth, caption = 'Uma foto'): Promise<string> {
+/** O caminho inteiro de uma foto: pede a URL, envia o arquivo, registra e espera a miniatura. Devolve o id. */
+export async function publishPhoto(test: TestApp, auth: Auth, caption = 'Uma foto', content = PNG): Promise<string> {
   const { body } = await requestUploadUrl(test, auth).expect(201)
-  await test.api().put(body.uploadUrl).set('Content-Type', 'image/png').send(PNG).expect(200)
+  await test.api().put(body.uploadUrl).set('Content-Type', 'image/png').send(content).expect(200)
   await test.api().post('/photos').set(auth).send({ photoId: body.photoId, caption }).expect(201)
+  await test.idle()
   return body.photoId
 }
 
