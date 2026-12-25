@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { join } from 'node:path'
 import { ValidationPipe, type LoggerService, type Type } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
@@ -24,6 +25,8 @@ export async function createApp(
   // Só o envio da foto manda bytes. No S3 isso não passa pelo back.
   app.useBodyParser('raw', { type: 'image/*', limit: MAX_PHOTO_BYTES })
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
+  // `public/` fica ao lado tanto de `src/`, nos testes, quanto de `dist/`.
+  app.useStaticAssets(join(import.meta.dirname, '..', 'public'))
   app.enableShutdownHooks()
   return app
 }
