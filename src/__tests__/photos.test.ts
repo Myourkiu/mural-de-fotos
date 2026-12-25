@@ -80,6 +80,9 @@ describe('mural', () => {
       await register(ana, { photoId, caption: 'Primeira' }).expect(201)
       const { body } = await register(ana, { photoId, caption: 'Segunda' }).expect(201)
 
+      // O disco do Windows acharia o mesmo arquivo com o id em maiúsculas.
+      await register(ana, { photoId: photoId.toUpperCase(), caption: 'Terceira' }).expect(201)
+
       expect(body.caption).toBe('Primeira')
       expect(await listPhotoIds(test, ana)).toEqual([photoId])
     })
