@@ -1,18 +1,16 @@
-import type { NestExpressApplication } from '@nestjs/platform-express'
-import request from 'supertest'
-import { startTestApp } from '../test-utils/testApp'
+import { startTestApp, type TestApp } from '../test-utils/testApp'
 
 describe('GET /health', () => {
-  let app: NestExpressApplication
+  let test: TestApp
 
   beforeAll(async () => {
-    app = await startTestApp()
+    test = await startTestApp()
   })
 
-  afterAll(() => app.close())
+  afterAll(() => test.close())
 
   it('responde 200 sem token', async () => {
-    const response = await request(app.getHttpServer()).get('/health')
+    const response = await test.api().get('/health')
 
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ status: 'ok' })
