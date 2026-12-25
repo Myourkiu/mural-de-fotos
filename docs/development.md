@@ -5,23 +5,34 @@
 1. `npm ci`
 2. Copie o `.env.example` para `.env`.
 3. Gere o `JWT_SECRET` e cole no `.env`: `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`
-4. `npm run dev` e abra <http://localhost:18300/health>.
+4. `npm run dev` e abra <http://localhost:18300>.
 
 ## Variáveis de ambiente
 
 | Variável | Obrigatória | O que é |
 |---|---|---|
-| `JWT_SECRET` | sim | Chave que assina os tokens de login, com 32 caracteres ou mais |
+| `JWT_SECRET` | sim | Assina os tokens de login e as URLs das fotos, com 32 caracteres ou mais |
+| `DEV_LOGIN_ENABLED` | não (desligado) | `true` liga o login só com e-mail, sem senha. Nunca num endereço público |
 | `PORT` | não (18300) | Porta da API |
+| `DATA_DIR` | não (`data`) | Pasta do banco e das fotos. No container, `/data` |
 
 `src/config.ts` lê tudo uma vez, ao ligar. Se algo falta ou está errado, o app não sobe e diz qual variável é.
+
+## Docker
+
+`docker compose up --build` monta a imagem e liga o app na mesma porta, lendo o `JWT_SECRET` do `.env`. Pare o
+`npm run dev` antes. As fotos ficam no volume `data`: sobrevivem ao container e somem com
+`docker compose down -v`. A porta só abre neste computador, porque o login não pede senha.
 
 ## Testes
 
 - `*.spec.ts`, ao lado do código: uma peça sozinha.
-- `src/__tests__/*.test.ts`: a API inteira, montada por `createApp` como em produção.
+- `src/__tests__/*.test.ts`: a API inteira, montada por `createApp` como em produção, numa pasta temporária.
+- `src/__tests__/architecture.arch.test.ts`: a trava dos imports.
 
-O teste vem antes do código, e precisa ser visto falhando.
+O teste vem antes do código, e precisa ser visto falhando. A tela não tem teste automático: confira no navegador.
+
+O CI roda lint, testes, build e a montagem da imagem em todo PR.
 
 ## Git
 
