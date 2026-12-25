@@ -8,6 +8,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common'
 import type { AuthUser } from '../auth/current-user.decorator'
+import { THUMBNAIL_QUEUE, type ThumbnailQueue } from '../queue/thumbnail-queue'
 import { FILE_STORAGE, type FileStorage } from '../storage/file-storage'
 import type { Photo } from './photo'
 import { MAX_PHOTO_BYTES, originalKey, thumbnailKey } from './photo-files'
@@ -25,6 +26,7 @@ export class PhotosService {
   constructor(
     @Inject(PHOTOS_REPOSITORY) private readonly photos: PhotosRepository,
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
+    @Inject(THUMBNAIL_QUEUE) private readonly thumbnails: ThumbnailQueue,
   ) {}
 
   async requestUpload(user: AuthUser, contentType: string, size: number) {
@@ -47,7 +49,10 @@ export class PhotosService {
       status: 'processing',
       createdAt: new Date().toISOString(),
     }
-    if (await this.photos.create(photo)) return this.toView(user, photo)
+    if (await this.photos.create(photo)) {
+      await this.thumbnails.send({ photoId })
+      return this.toView(user, photo)
+    }
 
     // Pedido repetido: devolve a que já existe, sem criar outra.
     const existing = await this.photos.findById(photoId)
