@@ -33,7 +33,7 @@ interface Options extends Partial<AppConfig> {
 export async function startTestApp({ controllers, ...config }: Options = {}): Promise<TestApp> {
   const dataDir = mkdtempSync(join(tmpdir(), 'mural-'))
   const app = await createApp(
-    { port: 0, jwtSecret: JWT_SECRET, dataDir, devLoginEnabled: true, ...config },
+    { host: '127.0.0.1', port: 0, jwtSecret: JWT_SECRET, dataDir, devLoginEnabled: true, ...config },
     { logger: false, controllers },
   )
   await app.init()
