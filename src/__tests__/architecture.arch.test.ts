@@ -19,9 +19,10 @@ const violations = (folder: string, file: string, source: string) =>
   importsOf(file, source).filter((name) => FORBIDDEN[folder].some((rule) => rule.test(name)))
 
 describe('arquitetura', () => {
-  // `thumbnail` entra aqui junto com a pasta, na fatia 3.
-  it.each(['photos'])('%s/ não depende de peça de infraestrutura', (folder) => {
-    const files = globSync(`${folder}/**/*.ts`, { cwd: SRC }).map((file) => file.replaceAll('\\', '/'))
+  it.each(Object.keys(FORBIDDEN))('%s/ não depende de peça de infraestrutura', (folder) => {
+    const files = globSync(`${folder}/**/*.ts`, { cwd: SRC })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => !file.endsWith('.spec.ts'))
     expect(files).not.toHaveLength(0)
 
     const found = files.flatMap((file) =>
