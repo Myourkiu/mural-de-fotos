@@ -13,6 +13,7 @@
 |---|---|---|
 | `JWT_SECRET` | sim | Assina os tokens de login e as URLs das fotos, com 32 caracteres ou mais |
 | `DEV_LOGIN_ENABLED` | não (desligado) | `true` liga o login só com e-mail, sem senha. Nunca num endereço público |
+| `HOST` | não (`127.0.0.1`) | De onde se alcança o app. O padrão é só este computador. No container, `0.0.0.0` |
 | `PORT` | não (18300) | Porta da API |
 | `DATA_DIR` | não (`data`) | Pasta do banco e das fotos. No container, `/data` |
 

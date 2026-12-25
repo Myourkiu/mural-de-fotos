@@ -11,7 +11,7 @@ uma interface: o contrato diz o que a peça faz, e não como.
 | `PhotosRepository` | `SqlitePhotosRepository` | DynamoDB | Só busca por id, lista por data e escrita com condição |
 | `ThumbnailQueue` | `MemoryQueue` | SQS | Quem envia não espera; 3 tentativas e depois desiste, como a DLQ |
 | `TokenVerifier` | `DevTokens` (em `src/auth/`) | Cognito | O back só confere um JWT; quem emite é outro |
-| `processThumbnail` | chamada pela fila local | Lambda | Função pura de infraestrutura: recebe as peças e não conhece o Nest |
+| `processThumbnail` | chamada pela fila local | Lambda | Recebe as peças de que precisa e não conhece o Nest |
 
 `LocalModule` junta as versões locais. É ele que os adaptadores da AWS vão substituir, um por vez.
 
@@ -52,7 +52,11 @@ sequenceDiagram
   resolve.
 - **Quem pede uma URL e não registra a foto deixa um arquivo sem dono.** No S3, uma regra de ciclo de vida apaga.
 - **Até a URL vencer, quem a pediu pode reenviar o arquivo por cima.** No S3 é igual.
-- **O login de desenvolvimento não tem senha.** Serve só no computador.
+- **O login de desenvolvimento não tem senha.** Por isso o app só abre neste computador, a menos que `HOST` diga
+  outra coisa.
+- **A foto original vai como foi enviada**, com o que o celular gravou nela, como o lugar. A miniatura sai limpa.
+- **Se a fila recusar a mensagem, a foto fica em `processing`.** A fila em memória nunca recusa; a SQS pode, e isso
+  se resolve junto com ela.
 
 ## Onde esta parte termina
 
