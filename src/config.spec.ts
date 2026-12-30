@@ -10,6 +10,7 @@ describe('readConfig', () => {
       jwtSecret: JWT_SECRET,
       dataDir: 'data',
       devLoginEnabled: false,
+      s3: null,
     })
   })
 
@@ -19,6 +20,21 @@ describe('readConfig', () => {
 
   it('aceita outra porta', () => {
     expect(readConfig({ JWT_SECRET, PORT: '4000' }).port).toBe(4000)
+  })
+
+  it('STORAGE=s3 guarda as fotos no bucket, em us-east-1 se nada disser outra região', () => {
+    const env = { JWT_SECRET, STORAGE: 's3', S3_BUCKET: 'mural-teste' }
+    expect(readConfig(env).s3).toEqual({ bucket: 'mural-teste', region: 'us-east-1' })
+    expect(readConfig({ ...env, AWS_REGION: 'sa-east-1' }).s3?.region).toBe('sa-east-1')
+  })
+
+  it('STORAGE=local ignora o bucket', () => {
+    expect(readConfig({ JWT_SECRET, STORAGE: 'local', S3_BUCKET: 'mural-teste' }).s3).toBeNull()
+  })
+
+  it('recusa STORAGE=s3 sem o bucket e um STORAGE desconhecido', () => {
+    expect(() => readConfig({ JWT_SECRET, STORAGE: 's3' })).toThrow(/S3_BUCKET/)
+    expect(() => readConfig({ JWT_SECRET, STORAGE: 'S4' })).toThrow(/STORAGE/)
   })
 
   it.each([undefined, '', '   '])('sem JWT_SECRET (%j), recusa citando a variável', (value) => {
