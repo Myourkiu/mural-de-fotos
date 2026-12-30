@@ -5,8 +5,8 @@ const SRC = join(import.meta.dirname, '..')
 
 /** O que cada pasta não pode importar. É o que permite trocar uma peça local pela da AWS. */
 const FORBIDDEN: Record<string, RegExp[]> = {
-  photos: [/^src\/local\//, /^@aws-sdk\//],
-  thumbnail: [/^src\/local\//, /^@aws-sdk\//, /^@nestjs\//],
+  photos: [/^src\/local\//, /^src\/aws\//, /^@aws-sdk\//],
+  thumbnail: [/^src\/local\//, /^src\/aws\//, /^@aws-sdk\//, /^@nestjs\//],
 }
 
 /** Os imports de um arquivo, com os relativos já escritos a partir de `src/`. */
@@ -33,6 +33,7 @@ describe('arquitetura', () => {
 
   it('a própria trava acusa os imports proibidos', () => {
     expect(violations('photos', 'photos/a.ts', "import { DiskStorage } from '../local/disk-storage'")).toHaveLength(1)
+    expect(violations('photos', 'photos/a.ts', "import { S3Storage } from '../aws/s3-storage'")).toHaveLength(1)
     expect(violations('photos', 'photos/a.ts', "await import('@aws-sdk/client-s3')")).toHaveLength(1)
     expect(violations('thumbnail', 'thumbnail/a.ts', "import { Injectable } from '@nestjs/common'")).toHaveLength(1)
     expect(violations('photos', 'photos/a.ts', "import { Injectable } from '@nestjs/common'")).toHaveLength(0)
