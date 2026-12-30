@@ -11,7 +11,7 @@ import type { AuthUser } from '../auth/current-user.decorator'
 import { THUMBNAIL_QUEUE, type ThumbnailQueue } from '../queue/thumbnail-queue'
 import { FILE_STORAGE, type FileStorage } from '../storage/file-storage'
 import type { Photo } from './photo'
-import { MAX_PHOTO_BYTES, originalKey, thumbnailKey } from './photo-files'
+import { MAX_PHOTO_BYTES, originalKey, thumbnailKey, uploadKey } from './photo-files'
 import { PHOTOS_REPOSITORY, type PageStart, type PhotosRepository } from './photos.repository'
 
 const PAGE_SIZE = 20
@@ -32,14 +32,24 @@ export class PhotosService {
   async requestUpload(user: AuthUser, contentType: string, size: number) {
     if (size > MAX_PHOTO_BYTES) throw tooLarge()
     const photoId = randomUUID()
-    return { photoId, uploadUrl: await this.storage.createUploadUrl(originalKey(user.id, photoId), contentType) }
+    return { photoId, uploadUrl: await this.storage.createUploadUrl(uploadKey(user.id, photoId), contentType) }
   }
 
   async register(user: AuthUser, photoId: string, caption: string) {
-    const file = await this.storage.stat(originalKey(user.id, photoId))
+    // Pedido repetido: devolve a que já existe, sem criar outra nem mexer no arquivo.
+    const existing = await this.photos.findById(photoId)
+    if (existing) return this.registeredView(user, existing)
+
+    // Sai da espera antes de ser conferida: a URL de envio, ainda no prazo, já não alcança o arquivo.
+    const key = originalKey(user.id, photoId)
+    await this.storage.move(uploadKey(user.id, photoId), key)
+    const file = await this.storage.stat(key)
     if (!file) throw notFound()
     // O tamanho declarado no pedido da URL pode ser mentira, e a URL do S3 não limita o envio.
-    if (file.size > MAX_PHOTO_BYTES) throw tooLarge()
+    if (file.size > MAX_PHOTO_BYTES) {
+      await this.storage.delete(key)
+      throw tooLarge()
+    }
 
     const photo: Photo = {
       id: photoId,
@@ -54,10 +64,8 @@ export class PhotosService {
       return this.toView(user, photo)
     }
 
-    // Pedido repetido: devolve a que já existe, sem criar outra.
-    const existing = await this.photos.findById(photoId)
-    if (existing?.ownerId !== user.id) throw notFound()
-    return this.toView(user, existing)
+    // Outro pedido igual chegou junto e registrou primeiro.
+    return this.registeredView(user, await this.photos.findById(photoId))
   }
 
   async list(user: AuthUser, cursor?: string) {
@@ -80,6 +88,11 @@ export class PhotosService {
     results.forEach((result, index) => {
       if (result.status === 'rejected') this.logger.error(`Arquivo sem dono: ${keys[index]} (${result.reason})`)
     })
+  }
+
+  private registeredView(user: AuthUser, photo: Photo | null) {
+    if (photo?.ownerId !== user.id) throw notFound()
+    return this.toView(user, photo)
   }
 
   /** O que a tela recebe. O e-mail do dono não vai junto: basta saber se a foto é de quem pediu. */
