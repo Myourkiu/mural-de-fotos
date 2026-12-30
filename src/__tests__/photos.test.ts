@@ -75,6 +75,20 @@ describe('mural', () => {
       await register(ana, { photoId: '../fora', caption: 'Praia' }).expect(400)
     })
 
+    it('depois do registro, a URL de envio não troca mais a foto', async () => {
+      const { body } = await requestUploadUrl(test, ana).expect(201)
+      const send = (content: Buffer) =>
+        test.api().put(body.uploadUrl).set('Content-Type', 'image/png').send(content).expect(200)
+
+      await send(PNG)
+      await register(ana, { photoId: body.photoId, caption: 'Praia' }).expect(201)
+      await send(Buffer.from('outra coisa'))
+      await register(ana, { photoId: body.photoId, caption: 'Praia' }).expect(201)
+
+      const { items } = await list(ana)
+      expect((await test.api().get(items[0].photoUrl).expect(200)).body).toEqual(PNG)
+    })
+
     it('registrar duas vezes deixa uma foto só, com a primeira legenda', async () => {
       const photoId = await upload(ana)
       await register(ana, { photoId, caption: 'Primeira' }).expect(201)

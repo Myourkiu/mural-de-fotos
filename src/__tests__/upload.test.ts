@@ -23,7 +23,7 @@ describe('envio com URL assinada', () => {
   afterAll(() => test.close())
 
   const newUpload = async () => (await requestUploadUrl(test, ana).expect(201)).body
-  const originalOf = (photoId: string) => `originals/${anaId}/${photoId}`
+  const uploadOf = (photoId: string) => `uploads/${anaId}/${photoId}`
   const send = (url: string, content: Buffer = PNG, type = 'image/png') =>
     test.api().put(url).set('Content-Type', type).send(content)
   /** Troca uma parte da URL, que é relativa, sem mexer no resto. */
@@ -64,12 +64,12 @@ describe('envio com URL assinada', () => {
   })
 
   describe('PUT na URL', () => {
-    it('guarda o arquivo na pasta de quem pediu, sem token no pedido', async () => {
+    it('guarda o arquivo na espera, na pasta de quem pediu, sem token no pedido', async () => {
       const { photoId, uploadUrl } = await newUpload()
       await send(uploadUrl).expect(200)
 
-      expect(await test.storage.read(originalOf(photoId))).toEqual(PNG)
-      expect(await test.storage.stat(originalOf(photoId))).toEqual({ size: PNG.length, contentType: 'image/png' })
+      expect(await test.storage.read(uploadOf(photoId))).toEqual(PNG)
+      expect(await test.storage.stat(uploadOf(photoId))).toEqual({ size: PNG.length, contentType: 'image/png' })
     })
 
     it('vale até 5 minutos e depois responde 403', async () => {
@@ -82,7 +82,7 @@ describe('envio com URL assinada', () => {
 
       vi.setSystemTime(start + 5 * MINUTE + 2000)
       await send(late.uploadUrl).expect(403)
-      expect(await test.storage.stat(originalOf(late.photoId))).toBeNull()
+      expect(await test.storage.stat(uploadOf(late.photoId))).toBeNull()
     })
 
     it.each<[string, (url: URL) => void]>([
@@ -94,8 +94,8 @@ describe('envio com URL assinada', () => {
       const { photoId, uploadUrl } = await newUpload()
       await send(change(uploadUrl, edit)).expect(403)
 
-      expect(await test.storage.stat(originalOf(photoId))).toBeNull()
-      expect(await test.storage.stat(originalOf('outra-foto'))).toBeNull()
+      expect(await test.storage.stat(uploadOf(photoId))).toBeNull()
+      expect(await test.storage.stat(uploadOf('outra-foto'))).toBeNull()
     })
 
     it.each(['signature', 'expires'])('sem %s, responde 403', async (name) => {
@@ -107,14 +107,14 @@ describe('envio com URL assinada', () => {
       const { photoId, uploadUrl } = await newUpload()
       await send(uploadUrl, Buffer.from('<script>'), 'text/html').expect(403)
 
-      expect(await test.storage.stat(originalOf(photoId))).toBeNull()
+      expect(await test.storage.stat(uploadOf(photoId))).toBeNull()
     })
 
     it('mais de 10 MB de verdade responde 413, mesmo tendo declarado menos', async () => {
       const { photoId, uploadUrl } = await newUpload()
       await send(uploadUrl, Buffer.alloc(TEN_MB + 1)).expect(413)
 
-      expect(await test.storage.stat(originalOf(photoId))).toBeNull()
+      expect(await test.storage.stat(uploadOf(photoId))).toBeNull()
     })
   })
 
@@ -125,7 +125,7 @@ describe('envio com URL assinada', () => {
 
       const response = await test
         .api()
-        .get(await test.storage.createDownloadUrl(originalOf(photoId)))
+        .get(await test.storage.createDownloadUrl(uploadOf(photoId)))
         .expect(200)
       expect(response.headers['content-type']).toBe('image/png')
       expect(response.headers['x-content-type-options']).toBe('nosniff')
@@ -137,19 +137,19 @@ describe('envio com URL assinada', () => {
       await send(uploadUrl).expect(200)
 
       await test.api().get(uploadUrl).expect(403)
-      await send(await test.storage.createDownloadUrl(originalOf(photoId)), Buffer.from('outro')).expect(403)
+      await send(await test.storage.createDownloadUrl(uploadOf(photoId)), Buffer.from('outro')).expect(403)
       // Sem o tipo, só a ação diferencia as duas assinaturas.
       await test
         .api()
-        .put(await test.storage.createDownloadUrl(originalOf(photoId)))
+        .put(await test.storage.createDownloadUrl(uploadOf(photoId)))
         .expect(403)
-      expect(await test.storage.read(originalOf(photoId))).toEqual(PNG)
+      expect(await test.storage.read(uploadOf(photoId))).toEqual(PNG)
     })
 
     it('arquivo que não existe responde 404', async () => {
       await test
         .api()
-        .get(await test.storage.createDownloadUrl(originalOf('nada')))
+        .get(await test.storage.createDownloadUrl(uploadOf('nada')))
         .expect(404)
     })
   })
