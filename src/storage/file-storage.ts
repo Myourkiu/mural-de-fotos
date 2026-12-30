@@ -5,7 +5,7 @@ export interface FileInfo {
   contentType: string
 }
 
-/** Onde ficam as fotos e miniaturas. Hoje é uma pasta no disco; depois, um bucket do S3. */
+/** Onde ficam as fotos e miniaturas: uma pasta no disco ou um bucket do S3. */
 export interface FileStorage {
   /** URL temporária que deixa enviar um arquivo desse tipo, sem token. */
   createUploadUrl(key: string, contentType: string): Promise<string>
@@ -15,6 +15,8 @@ export interface FileStorage {
   stat(key: string): Promise<FileInfo | null>
   read(key: string): Promise<Buffer>
   write(key: string, content: Buffer, contentType: string): Promise<void>
+  /** Muda o arquivo de lugar, com o tipo dele. Se ele não está em `from`, não faz nada. */
+  move(from: string, to: string): Promise<void>
   /** Apagar o que não existe não é erro. */
   delete(key: string): Promise<void>
 }
