@@ -25,6 +25,23 @@ describe('DiskStorage', () => {
     expect(await storage.stat('originals/ana/1')).toBeNull()
   })
 
+  it('muda um arquivo de lugar, com o tipo dele', async () => {
+    const content = Buffer.from('conteúdo')
+    await storage.write('uploads/ana/1', content, 'image/png')
+    await storage.move('uploads/ana/1', 'originals/ana/1')
+
+    expect(await storage.stat('uploads/ana/1')).toBeNull()
+    expect(await storage.read('originals/ana/1')).toEqual(content)
+    expect(await storage.stat('originals/ana/1')).toEqual({ size: content.length, contentType: 'image/png' })
+  })
+
+  it('mudar de lugar um arquivo que não existe não mexe no destino', async () => {
+    await storage.write('originals/ana/1', Buffer.from('a'), 'image/png')
+    await storage.move('uploads/ana/1', 'originals/ana/1')
+
+    expect(await storage.read('originals/ana/1')).toEqual(Buffer.from('a'))
+  })
+
   it('apagar um arquivo que não existe não é erro, como no S3', async () => {
     await expect(storage.delete('originals/ana/nada')).resolves.toBeUndefined()
   })
@@ -36,6 +53,8 @@ describe('DiskStorage', () => {
       await expect(storage.read(key)).rejects.toThrow()
       await expect(storage.stat(key)).rejects.toThrow()
       await expect(storage.delete(key)).rejects.toThrow()
+      await expect(storage.move(key, 'originals/1')).rejects.toThrow()
+      await expect(storage.move('originals/1', key)).rejects.toThrow()
       await expect(storage.createUploadUrl(key, 'image/png')).rejects.toThrow()
       await expect(storage.createDownloadUrl(key)).rejects.toThrow()
       expect(existsSync(join(root, 'fora'))).toBe(false)

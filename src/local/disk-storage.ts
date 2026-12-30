@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { FileInfo, FileStorage } from '../storage/file-storage'
 
@@ -60,16 +60,30 @@ export class DiskStorage implements FileStorage {
   }
 
   async write(key: string, content: Buffer, contentType: string): Promise<void> {
-    const paths = this.pathsOf(key)
-    await Promise.all([paths.content, paths.type].map((path) => mkdir(dirname(path), { recursive: true })))
+    const paths = await this.preparePaths(key)
     await writeFile(paths.type, contentType)
     await writeFile(paths.content, content)
+  }
+
+  async move(from: string, to: string): Promise<void> {
+    const target = await this.preparePaths(to)
+    if (!(await this.stat(from))) return
+    const source = this.pathsOf(from)
+    await rename(source.type, target.type)
+    await rename(source.content, target.content)
   }
 
   async delete(key: string): Promise<void> {
     const paths = this.pathsOf(key)
     await rm(paths.content, { force: true })
     await rm(paths.type, { force: true })
+  }
+
+  /** Os caminhos de um arquivo que vai ser gravado, com as pastas já criadas. */
+  private async preparePaths(key: string) {
+    const paths = this.pathsOf(key)
+    await Promise.all([paths.content, paths.type].map((path) => mkdir(dirname(path), { recursive: true })))
+    return paths
   }
 
   /** O disco não guarda o tipo do arquivo, como o S3 faz: ele fica ao lado, em `.types/`. */
