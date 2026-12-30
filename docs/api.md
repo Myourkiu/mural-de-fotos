@@ -13,8 +13,8 @@ públicas.
 | `GET /photos?cursor=` | O mural de todos, 20 por vez, da mais nova para a mais antiga | 200 `{ items, nextCursor }` |
 | `DELETE /photos/:id` | Apaga de vez uma foto própria | 204 |
 
-`uploadUrl`, `photoUrl` e `thumbnailUrl` valem 5 minutos. Hoje são endereços relativos (`/local-files/...`); no S3
-serão completos. Quem usa só repassa a URL, sem montar nem ler.
+`uploadUrl`, `photoUrl` e `thumbnailUrl` valem 5 minutos. Com as fotos no disco, são endereços
+relativos (`/local-files/...`); no S3, completos. Quem usa só repassa a URL, sem montar nem ler.
 
 ## Uma foto
 

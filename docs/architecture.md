@@ -5,15 +5,16 @@ uma interface: o contrato diz o que a peça faz, e não como.
 
 ## Peças
 
-| Interface | Agora (`src/local/`) | Depois | O que já é igual |
+| Interface | Local (`src/local/`) | Na AWS | O que é igual nos dois |
 |---|---|---|---|
-| `FileStorage` | `DiskStorage`: pasta no disco | S3 | URL temporária assinada: o arquivo não passa pela regra de negócio |
+| `FileStorage` | `DiskStorage`: pasta no disco | `S3Storage` (em `src/aws/`), **já pronta** | URL temporária assinada: o arquivo não passa pela regra de negócio |
 | `PhotosRepository` | `SqlitePhotosRepository` | DynamoDB | Só busca por id, lista por data e escrita com condição |
 | `ThumbnailQueue` | `MemoryQueue` | SQS | Quem envia não espera; 3 tentativas e depois desiste, como a DLQ |
 | `TokenVerifier` | `DevTokens` (em `src/auth/`) | Cognito | O back só confere um JWT; quem emite é outro |
 | `processThumbnail` | chamada pela fila local | Lambda | Recebe as peças de que precisa e não conhece o Nest |
 
-`LocalModule` junta as versões locais. É ele que os adaptadores da AWS vão substituir, um por vez.
+Só o S3 já tem as duas versões, e `STORAGE` escolhe: `AppModule` liga o `LocalStorageModule` ou o
+`S3StorageModule`. O resto ainda é só local, no `LocalModule`, e será trocado uma peça por vez.
 
 ## O caminho de uma foto
 
@@ -25,8 +26,9 @@ sequenceDiagram
     participant F as Fila
     P->>B: POST /photos/upload-url (tipo e tamanho)
     B-->>P: id da foto e URL assinada, válida por 5 minutos
-    P->>A: PUT na URL, com o arquivo
+    P->>A: PUT na URL, com o arquivo, que fica em uploads/
     P->>B: POST /photos (id e legenda)
+    B->>A: move para originals/
     B->>A: o arquivo existe? qual o tamanho?
     B->>F: gerar miniatura
     B-->>P: foto em processing
@@ -36,8 +38,12 @@ sequenceDiagram
 
 ## Decisões
 
-- **O envio não passa pela regra de negócio.** No S3, o back nem verá os bytes: ele só assina a URL. É o que
+- **O envio não passa pela regra de negócio.** No S3, o back nem vê os bytes: ele só assina a URL. É o que
   permite um container pequeno.
+- **A foto espera em `uploads/` até ser registrada.** O S3 apaga por pasta e idade, sem saber o que foi registrado:
+  sem a pasta separada, a limpeza levaria as fotos boas. Mover antes de conferir também impede que a URL de envio,
+  ainda no prazo, troque o arquivo depois da conferência.
+- **O tipo do arquivo faz parte da assinatura.** Enviar outro tipo com a mesma URL é recusado.
 - **O arquivo é conferido no registro.** A URL do S3 não limita o tamanho do envio, então o back confere depois.
 - **O formato é conferido ao gerar a miniatura.** O tipo declarado pode ser mentira. O `sharp` abre o arquivo e
   só JPEG, PNG e WebP passam.
@@ -50,8 +56,9 @@ sequenceDiagram
 
 - **A fila em memória perde mensagens se o app reiniciar**, e a foto fica em `processing`. É o problema que a SQS
   resolve.
-- **Quem pede uma URL e não registra a foto deixa um arquivo sem dono.** No S3, uma regra de ciclo de vida apaga.
-- **Até a URL vencer, quem a pediu pode reenviar o arquivo por cima.** No S3 é igual.
+- **Quem envia e não registra a foto deixa um arquivo em `uploads/`.** No S3, a regra de ciclo de vida apaga; no
+  disco, ele fica.
+- **No computador, a URL do S3 pode vencer antes dos 5 minutos.** Ela para junto com a credencial do `aws login`.
 - **O login de desenvolvimento não tem senha.** Por isso o app só abre neste computador, a menos que `HOST` diga
   outra coisa.
 - **A foto original vai como foi enviada**, com o que o celular gravou nela, como o lugar. A miniatura sai limpa.
@@ -60,6 +67,5 @@ sequenceDiagram
 
 ## Onde esta parte termina
 
-Aqui não há conta, credencial, pacote nem recurso da AWS. A parte seguinte começa pela segurança da conta (MFA,
-usuário do IAM e alerta de gasto) e troca uma peça por vez: S3, DynamoDB, Cognito, SQS e Lambda. Depois, a mesma
+A conta da AWS está pronta, e o S3 é a primeira peça trocada. Faltam, uma por vez, DynamoDB, Cognito, SQS e Lambda. Depois, a mesma
 imagem do Docker vai para o ECR e o Fargate.
