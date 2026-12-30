@@ -4,8 +4,10 @@ import { AuthGuard } from './auth/auth.guard'
 import { DevLoginController } from './auth/dev-login.controller'
 import { DevTokens } from './auth/dev-tokens'
 import { TOKEN_VERIFIER } from './auth/token-verifier'
+import { S3StorageModule } from './aws/s3-storage.module'
 import type { AppConfig } from './config'
 import { HealthController } from './health/health.controller'
+import { LocalStorageModule } from './local/local-storage.module'
 import { LocalModule } from './local/local.module'
 import { PhotosController } from './photos/photos.controller'
 import { PhotosService } from './photos/photos.service'
@@ -16,7 +18,10 @@ export class AppModule {
   static register(config: AppConfig, extraControllers: Type[] = []): DynamicModule {
     return {
       module: AppModule,
-      imports: [LocalModule.register(config)],
+      imports: [
+        config.s3 ? S3StorageModule.register(config.s3) : LocalStorageModule.register(config),
+        LocalModule.register(config),
+      ],
       controllers: [
         HealthController,
         PhotosController,
